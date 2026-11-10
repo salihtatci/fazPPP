@@ -48,22 +48,39 @@ def dms(rad):
     s = (d - g - m / 60) * 3600
     return f"{'-' if rad < 0 else ''}{g}° {m:02d}' {s:08.5f}\""
 
+# GPS - UTC artik saniyeleri: (yururluge girdigi an [GPS saniyesi, 1980-01-06'dan], GPS-UTC [s])
+# 1999-01-01: 13, 2006-01-01: 14, 2009-01-01: 15, 2012-07-01: 16, 2015-07-01: 17, 2017-01-01: 18
+_LEAP = [(599184013, 13), (820108814, 14), (914803215, 15), (1025136016, 16), (1119744017, 17), (1167264018, 18)]
+
+
+def gps_utc(t_gps):
+    """GPS - UTC [s]. 1999 oncesi icin 13 s alinir (1-2 s hata Gunes/Ay yonunde < 0.01 derece)."""
+    t = np.atleast_1d(np.asarray(t_gps, float))
+    out = np.full(t.shape, 13.0)
+    for t0, s in _LEAP:
+        out[t >= t0] = s
+    return out
+
 
 def sun_moon_ecef(t_gps):
     """Gunes ve Ay'in ECEF konumu [m], Montenbruck & Gill (2000) dusuk dogruluk formulleri.
+
+    Formuller J2000 ekinoksuna goredir; GMST ile Dunya sistemine gecmeden once tarihin
+    ekinoksuna tasinir (Gunes boylamina +1.3972 T). Nutasyon ve kutup hareketi ihmal (< 0.01 derece).
 
     t_gps: GPS saniyesi (dizi). Doner: (sun (n,3), moon (n,3))
     """
     t = np.atleast_1d(np.asarray(t_gps, float))
     jd = 2444244.5 + t / 86400.0                          # GPS zaman olcegi
     T = (jd + 51.184 / 86400.0 - 2451545.0) / 36525.0   # TT = GPS + 19 s + 32.184 s
-    eps = math.radians(23.43929111)
+    eps = np.radians(23.43929111 - 0.0130042 * T)         # tarihin ortalama ekliptik egikligi
+    pre = np.radians(1.3972 * T)                          # J2000 -> tarihin ekinoksu (presesyon)
     asn = math.radians(1 / 3600)
     M = np.radians(357.5256 + 35999.049 * T)
-    Ls = math.radians(282.9400) + M + (6892 * np.sin(M) + 72 * np.sin(2 * M)) * asn
+    Ls = math.radians(282.9400) + M + (6892 * np.sin(M) + 72 * np.sin(2 * M)) * asn + pre
     r = 149.619e9 - 2.499e9 * np.cos(M) - 0.021e9 * np.cos(2 * M)
-    sun = np.stack([r * np.cos(Ls), r * np.sin(Ls) * math.cos(eps), r * np.sin(Ls) * math.sin(eps)], -1)
-    L0 = np.radians(218.31617 + 481267.88088 * T - 1.3972 * T)
+    sun = np.stack([r * np.cos(Ls), r * np.sin(Ls) * np.cos(eps), r * np.sin(Ls) * np.sin(eps)], -1)
+    L0 = np.radians(218.31617 + 481267.88088 * T)         # MG'deki -1.3972 T terimi J2000'e indirger; burada tarihin ekinoksu
     l = np.radians(134.96292 + 477198.86753 * T)
     lp = np.radians(357.52543 + 35999.04944 * T)
     F = np.radians(93.27283 + 483202.01873 * T)
@@ -81,9 +98,9 @@ def sun_moon_ecef(t_gps):
           - 570 * np.cos(2 * l) + 246 * np.cos(2 * l - 2 * D) - 205 * np.cos(lp - 2 * D)
           - 171 * np.cos(l + 2 * D) - 152 * np.cos(l + lp - 2 * D)) * 1e3
     ekl = np.stack([rm * np.cos(bet) * np.cos(lam), rm * np.cos(bet) * np.sin(lam), rm * np.sin(bet)], -1)
-    moon = np.stack([ekl[:, 0], math.cos(eps) * ekl[:, 1] - math.sin(eps) * ekl[:, 2],
-                     math.sin(eps) * ekl[:, 1] + math.cos(eps) * ekl[:, 2]], -1)
-    jd_ut = jd - 18.0 / 86400.0                           # UT1 ~ GPS - 18 s (2017+); +-2 s fark onemsiz
+    moon = np.stack([ekl[:, 0], np.cos(eps) * ekl[:, 1] - np.sin(eps) * ekl[:, 2],
+                     np.sin(eps) * ekl[:, 1] + np.cos(eps) * ekl[:, 2]], -1)
+    jd_ut = jd - gps_utc(t) / 86400.0                     # UT1 ~ UTC = GPS - artik saniye (|UT1-UTC| < 0.9 s)
     gmst = np.radians((280.46061837 + 360.98564736629 * (jd_ut - 2451545.0)) % 360)
     cg, sg = np.cos(gmst), np.sin(gmst)
 

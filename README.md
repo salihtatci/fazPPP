@@ -101,6 +101,9 @@ Komut satırında filtreyi kapatmak için `--no-code-kf`, τ'yı değiştirmek i
 - Okyanus yüklemesi, iyonosferin yüksek dereceli terimleri ve troposfer gradyanları modellenmez.
 - GPS ve Galileo kullanılır; GLONASS, BeiDou ve QZSS atlanır. İyonosfer, tek frekans, çok yolluluk ve kod çözümü analizleri yalnızca GPS ile yapılır.
 - Kinematik çözümde düzeltmeler (yükseklik açısı, gelgit, anten) yaklaşık konumda hesaplanır; birkaç km'ye kadar hareket için etkisi ihmal edilebilir.
+- Uydu yönelimi nominal modelle hesaplanır; gölge (tutulma) geçişlerindeki yaw manevraları modellenmez. Bu dönemlerde özellikle Blok IIA ve IIF uydularında faz sarılması ve uydu anteni düzeltmesi hatalı olabilir.
+- Alıcı anteninin Galileo frekansları için kalibrasyonu ANTEX'te yoksa GPS L1/L2 değerleri kullanılır (mm düzeyinde fark).
+- Pakete gömülü ANTEX dosyaları igs08 (27.11.2022 öncesi) ve igs20'dir. 2017-2022 arası IGb14 ürünleriyle çalışırken `igs14.atx` dosyasını kendiniz yükleyin; aksi halde uyarı verilir.
 
 ISTA örneğinde statik çözüm ITRF2014 koordinatından (İzmit depremi sonrası deformasyon dahil) 1,2 cm, CSRS-PPP sonucundan yaklaşık 1 cm farklıdır.
 
